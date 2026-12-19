@@ -14,6 +14,8 @@ import { invoiceMsats } from '../lib/lnurl-invoice';
 import { LNURLService } from '../lib/lnurl-service';
 import { NO_NOTE } from '../lib/outbound-guard';
 import { extractPaymentRecipients, extractTrackPaymentRecipients, recipientsOfValue } from '../lib/payment-recipient-utils';
+import { RSSCache } from '../lib/rss-cache';
+import { RSSParser } from '../lib/rss-parser';
 import { makeAutoBoostPayment } from '../utils/payment-utils';
 
 let checks = 0;
@@ -146,7 +148,7 @@ async function main() {
   ))) as any;
   const ask = async (way: () => Promise<string>) => { try { return await way(); } catch (e) { return (e as Error).message; } };
   console.log = console.error = console.warn = () => {};
-  const answers: Array<[string, string | undefined, string, string]> = [];
+  const answers: Array<[string, string | undefined, unknown, unknown]> = [];
   for (const [what, sent, want] of [
     ['the exact amount', invoice('lnbc500n'), invoice('lnbc500n')],
     ['ten times the amount', invoice('lnbc5u'), 'The payee sent an invoice for a different amount (500 sats, not 50), so it was not paid'],
@@ -158,6 +160,27 @@ async function main() {
     answers.push([`payment, ${what}`, undefined, await ask(() => LNURLService.getPaymentInvoice('a@pay.example', 50000, 'c')), want]);
     answers.push([`zap, ${what}`, undefined, await ask(() => LNURLService.getZapInvoice('a@pay.example', 50000, {}, 'c')), want]);
   }
+
+  // The parser takes the direct rows of a block. The rows in a podcast:valueTimeSplit are the payees of a song in the show
+  const payee = (name: string, split: number, more = '') => `<podcast:valueRecipient name="${name}" type="node" address="02${'a'.repeat(64)}" split="${split}" ${more}/>`;
+  const valueXml = (rows: string) => `<podcast:value type="lightning" method="keysend">${rows}</podcast:value>`;
+  const song = `<podcast:valueTimeSplit startTime="600" duration="180">${payee('Song', 90)}${payee('Label', 10)}</podcast:valueTimeSplit>`;
+  const feed = async (channel: string, item: string) => {
+    const xml = `<?xml version="1.0"?><rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>T</title><itunes:image href="https://f.example/a.jpg"/>${channel}<item><title>One</title><guid>one</guid><enclosure url="https://f.example/1.mp3" type="audio/mpeg" length="1"/>${item}</item></channel></rss>`;
+    globalThis.fetch = (async () => new Response(xml)) as any;
+    const url = 'https://f.example/album.xml';
+    RSSCache.clear(url); // else the answer is that of a run before a change of the parser
+    const album = await RSSParser.parseAlbumFeed(url);
+    RSSCache.clear(url);
+    return album!;
+  };
+  const names = (rows: any[] | null | undefined) => (rows || []).map((r) => `${r.name} ${r.split} ${r.customValue || '-'}`);
+  const host = payee('Host', 60, 'customKey="696969" customValue="host"');
+  const show = await feed(valueXml(payee('Show', 100) + song), valueXml(host + payee('Guest', 40) + song));
+  answers.push(['a full show pays its own payees, and not those of the songs in it', undefined, names(show.tracks[0].paymentRecipients), ['Host 60 host', 'Guest 40 -']]);
+  answers.push(['an album with songs in its block: the same', undefined, names(extractPaymentRecipients(show)), ['Show 100 -']]);
+  const noBlock = await feed(`<podcast:liveItem status="ended">${valueXml(payee('Past', 100))}</podcast:liveItem>`, valueXml(host));
+  answers.push(['an album with no block pays what its first song pays, and not a live show of the past', undefined, names(extractPaymentRecipients(noBlock)), ['Host 60 host']]);
 
   // The auto boost has no caller today. It must not bring the mistake back when a site uses it.
   const sent: any[] = [];
