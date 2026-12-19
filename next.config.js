@@ -92,6 +92,9 @@ const withPWA = require('next-pwa')({
   ],
 });
 
+// In the build log, so that a live site that sends no notes is easy to explain (lib/outbound-guard.ts)
+console.log(`Boost notes: ${process.env.VERCEL_ENV === 'production' ? 'the live site, to the public relays' : 'not the live site, to no public relay'} (VERCEL_ENV=${process.env.VERCEL_ENV || 'not set'})`);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Domain configuration for Vercel deployment
@@ -105,6 +108,12 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', '@getalby/bitcoin-connect'],
   },
   
+  // Only the live site may send a boost note, and the browser sends some itself (lib/outbound-guard.ts)
+  env: {
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV || '',
+    NEXT_PUBLIC_NOSTR_TEST_RELAYS: process.env.NOSTR_TEST_RELAYS || '',
+  },
+
   // Optimize production builds
   productionBrowserSourceMaps: false,
   
