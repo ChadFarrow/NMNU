@@ -85,6 +85,7 @@ LightningProvider → AudioProvider → BitcoinConnectProvider
 - `lib/webln-service.ts` — WebLN browser extension support
 - `lib/lnurl-service.ts` — LNURL protocol support
 - `lib/payment-recipient-utils.ts` — the one list of payees, for every path. A song pays its own value block, else the album's; an album pays its own, else its first song's. Read `value`, not the stored `paymentRecipients`: old caches of that list have no `customKey`/`customValue`. Never merge two rows: two users of one shared node (Fountain, Alby) have the same address
+- `lib/value-block.ts` — the payees of a `podcast:value` are its direct children. A full show can hold the payees of each song in it (`podcast:valueTimeSplit`); `getElementsByTagName` took those too. No feed of this site has that today
 - `lib/boost-records.ts` — the one builder of the keysend records. Each payee's `customKey`/`customValue` goes in that payee's own keysend, or a shared node (Wavlake, Fountain, Alby) cannot tell whose sats they are. `value_msat` is this payment, `value_msat_total` the whole boost. NWC takes hex, WebLN takes text (`toWebLNRecords`)
 - `lib/lnurl-invoice.ts` — reads the amount of an invoice. `LNURLService` refuses an invoice for any other amount than the one it asked for
 - A payee whose payment fails stops no other payee, and the listener reads who it was (`tellProblems` in `components/BitcoinConnect.tsx`). So never skip a node in the code because it is offline: one node got nothing that way from September 2025 to December 2026, long after it was back.
