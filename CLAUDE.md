@@ -36,7 +36,7 @@ Key env vars: `NEXT_PUBLIC_SITE_NAME`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_ENAB
 1. RSS feeds are listed in `data/feeds.json` (URLs or processed feed objects with metadata)
 2. At build time, `scripts/build-rss-data.ts` runs as a prebuild step — it parses all feeds via `lib/rss-parser.ts`, writes static data to `public/static-albums.json` and `public/data/albums-with-colors.json`, then calls `FeedParser.parseAllFeeds()` to generate `data/parsed-feeds.json`
 3. At runtime, `lib/data-service.ts` (singleton `DataService`) serves album/feed data with a 15-minute cache, reading from static files on server and fetching from API on client
-4. The client fetches albums via `lib/album-fetch-utils.ts` which cascades through: static-cached API → static file → live-parse API
+4. The client fetches albums via `lib/album-fetch-utils.ts` which cascades through: `/static-albums.json` → `/api/albums` (the same list)
 
 ### Feed System
 
@@ -72,7 +72,7 @@ LightningProvider → AudioProvider → BitcoinConnectProvider
 
 ### API Routes (`app/api/`)
 
-- `albums` — album data with caching
+- `albums` — the album list of the last build (`loadStaticAlbums()`); no parameter changes the answer
 - `feeds`, `parsed-feeds`, `process-feeds` — feed management
 - `publisher`, `publishers` — publisher data
 - `proxy-image`, `proxy-video`, `optimized-images` — media proxying to avoid CORS

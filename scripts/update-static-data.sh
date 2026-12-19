@@ -5,12 +5,9 @@
 
 echo "🚀 Updating static album data..."
 
-# Ensure public directory exists (where API endpoint expects the file)
-mkdir -p "public"
-
-# Fetch current album data and save as static file in the correct location
-echo "📡 Fetching current album data..."
-curl -s "http://localhost:3000/api/albums?source=dynamic" > "public/static-albums.json"
+# Read the feeds and write public/static-albums.json, as each build does
+echo "📡 Reading the feeds..."
+npx tsx scripts/build-rss-data.ts
 
 if [ $? -eq 0 ]; then
     echo "✅ Successfully updated static album data"
