@@ -15,6 +15,8 @@ npm run dev:basic         # Dev without Lightning features
 npm run build             # Production build (runs prebuild RSS parsing first)
 npm run lint              # ESLint (next/core-web-vitals)
 npm run test-feeds        # Test RSS feed parsing
+npx tsx scripts/check-boost-payments.ts   # Who a boost pays, its records, where its note goes (no network)
+node scripts/e2e-boost-payments.mjs       # The same in a browser with a fake wallet (macOS); build first, see its header
 npm run deploy            # Version bump + deploy script
 ```
 
@@ -82,7 +84,11 @@ LightningProvider → AudioProvider → BitcoinConnectProvider
 - `lib/nwc-service.ts` — NWC (Nostr Wallet Connect, NIP-47) protocol
 - `lib/webln-service.ts` — WebLN browser extension support
 - `lib/lnurl-service.ts` — LNURL protocol support
-- `lib/payment-recipient-utils.ts` — extracts payment splits from RSS `podcast:value` tags
+- `lib/payment-recipient-utils.ts` — the one list of payees, for every path. A song pays its own value block, else the album's; an album pays its own, else its first song's. Read `value`, not the stored `paymentRecipients`: old caches of that list have no `customKey`/`customValue`. Never merge two rows: two users of one shared node (Fountain, Alby) have the same address
+- `lib/boost-records.ts` — the one builder of the keysend records. Each payee's `customKey`/`customValue` goes in that payee's own keysend, or a shared node (Wavlake, Fountain, Alby) cannot tell whose sats they are. `value_msat` is this payment, `value_msat_total` the whole boost. NWC takes hex, WebLN takes text (`toWebLNRecords`)
+- `lib/lnurl-invoice.ts` — reads the amount of an invoice. `LNURLService` refuses an invoice for any other amount than the one it asked for
+- The player carries each song's payees in its queue (`paymentRecipients` of the `Track` in `contexts/AudioContext.tsx`). Each place that makes a queue must set it, or Now Playing pays the fallback node
+- `lib/outbound-guard.ts` — where a boost note may go. Only the production deployment on Vercel (`VERCEL_ENV`) sends to public relays, from the browser and from `/api/nostr/publish`. Anywhere else a marked test note goes to the relay that a test runs on this machine (`NOSTR_TEST_RELAYS`), or nothing is sent. Nobody can take a note back. The build log says which of the two a deployment is (`Boost notes:`)
 - `lib/boost-metadata-utils.ts` — constructs Podcasting 2.0 boost metadata
 - `lib/boost-to-nostr-service.ts` / `lib/zap-receipt-service.ts` — posts boosts to Nostr relays
 
